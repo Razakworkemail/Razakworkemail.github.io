@@ -98,7 +98,11 @@
     setupMap();
   }
 
-  function defaults() { return { town: "ALL", type: "ALL", from: D.meta.years[0], to: latestYear() }; }
+  function defaults() {
+    // Default the range to 2017 onwards (consistent registration-date file). Earlier years stay in the filter and in share URLs.
+    var from = D.meta.years.indexOf(2017) >= 0 ? 2017 : D.meta.years[0];
+    return { town: "ALL", type: "ALL", from: from, to: latestYear() };
+  }
   function fillSelect(el, items, label) {
     el.innerHTML = items.map(function (v) { return '<option value="' + esc(v) + '">' + esc(label(v)) + "</option>"; }).join("");
   }
