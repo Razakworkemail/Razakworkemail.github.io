@@ -1,0 +1,113 @@
+/* HDB dashboard — extends ../styles.css */
+.hero-wide { width: min(var(--wide), calc(100% - 2rem)); }
+.dash-section { width: min(var(--wide), calc(100% - 2rem)); }
+.freshness {
+  display: inline-block;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.98rem !important;
+}
+.badge {
+  display: inline-block;
+  background: #fff3cd;
+  color: #4a3500;
+  border: 1px solid #c9a227;
+  border-radius: 0.25rem;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-left: 0.25rem;
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 0.75rem 1rem;
+  align-items: end;
+  margin: 0 0 0.75rem;
+}
+.field { display: flex; flex-direction: column; gap: 0.25rem; }
+.field label { font-weight: 650; font-size: 0.95rem; }
+.field select {
+  min-height: 44px;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid #8a8378;
+  border-radius: 0.35rem;
+}
+.field-btn .btn { width: 100%; cursor: pointer; font: inherit; font-weight: 650; }
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.kpi {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  padding: 0.8rem 0.9rem;
+  box-shadow: var(--shadow);
+}
+.kpi .k-label { margin: 0; color: var(--muted); font-size: 0.85rem; font-weight: 650; }
+.kpi .k-value { margin: 0.15rem 0 0; font-family: var(--font-serif); font-size: 1.45rem; font-weight: 700; line-height: 1.2; }
+.kpi .k-note { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.82rem; }
+.chart-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+@media (min-width: 760px) {
+  .chart-grid { grid-template-columns: 1fr 1fr; }
+  .chart-wide { grid-column: 1 / -1; }
+}
+.chart-card {
+  margin: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  padding: 1rem;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.chart-card h3 { margin-bottom: 0.5rem; }
+.chart-box { position: relative; height: 280px; }
+.chart-wide .chart-box { height: 340px; }
+.chart-tall { height: 620px; }
+figcaption { margin: 0.6rem 0 0.25rem; color: var(--muted); font-size: 0.95rem; }
+details { margin-top: 0.5rem; }
+summary { cursor: pointer; font-weight: 650; color: var(--teal); min-height: 44px; display: flex; align-items: center; }
+.table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+.table-wrap table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+.table-wrap th, .table-wrap td { text-align: right; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.table-wrap th:first-child, .table-wrap td:first-child { text-align: left; }
+.table-wrap thead th { position: sticky; top: 0; background: var(--badge); }
+.map-wrap { position: relative; }
+#map {
+  height: 520px;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  overflow: hidden;
+  background: #dfe6e8;
+}
+@media (max-width: 480px) { #map { height: 420px; } .chart-tall { height: 680px; } }
+.legend {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 2.2rem;
+  background: rgba(255, 254, 251, 0.95);
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.8rem;
+  max-width: 14rem;
+}
+.legend .bar { height: 10px; border-radius: 3px; margin: 0.25rem 0; }
+.legend .ends { display: flex; justify-content: space-between; gap: 0.5rem; }
+.maplibregl-popup-content { font-family: var(--font-sans); font-size: 0.9rem; color: var(--ink); }
+.maplibregl-popup-content h4 { margin: 0 0 0.25rem; font-size: 0.95rem; }
+.maplibregl-popup-content p { margin: 0; }
+.notes li { margin-bottom: 0.55rem; }
+.sources li { margin-bottom: 0.35rem; }
+.error { color: #8a1c1c; font-weight: 650; }
+section[id], .dash-section { scroll-margin-top: 6rem; }
+@media (max-width: 480px) { .kpi .k-value { font-size: 1.25rem; } }

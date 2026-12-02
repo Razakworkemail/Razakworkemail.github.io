@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Singapore HDB Resale Dashboard, 1990 to today — Razak Saleh</title>
+  <meta name="description" content="Interactive dashboard of Singapore HDB resale prices since 1990: median price and $ per sqm, year-on-year growth, flat types, remaining lease, town comparisons and a 3D town map. Official data.gov.sg data, refreshed weekly.">
+  <link rel="canonical" href="https://razakworkemail.github.io/hdb/">
+  <meta property="og:title" content="Singapore HDB Resale Dashboard — Razak Saleh">
+  <meta property="og:description" content="HDB resale prices since 1990, with growth, flat types, lease and a 3D town map. Refreshed weekly from data.gov.sg.">
+  <meta property="og:url" content="https://razakworkemail.github.io/hdb/">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#0a3d45">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="hdb.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="logo" href="../">
+        <span class="logo-mark" aria-hidden="true">RS</span>
+        <span>Razak Saleh</span>
+      </a>
+      <nav class="nav" aria-label="Dashboard sections">
+        <a href="#filters">Filters</a>
+        <a href="#trends">Trends</a>
+        <a href="#towns">Towns</a>
+        <a href="#map-section">3D map</a>
+        <a href="#notes">Notes</a>
+        <a href="../#projects">Portfolio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero hero-wide" aria-labelledby="page-title">
+      <p class="eyebrow">Project · Data pipeline and dashboard</p>
+      <h1 id="page-title">Singapore HDB Resale Dashboard</h1>
+      <p>Every HDB resale transaction that HDB publishes on data.gov.sg, from January 1990 to the latest registrations. A Python pipeline refreshes the numbers every week.</p>
+      <p class="freshness" id="freshness" aria-live="polite">Loading the latest data…</p>
+    </section>
+
+    <section id="filters" class="dash-section" aria-labelledby="filters-heading">
+      <h2 id="filters-heading">Filters</h2>
+      <form class="filters" id="filter-form" onsubmit="return false">
+        <div class="field">
+          <label for="f-town">Town</label>
+          <select id="f-town"></select>
+        </div>
+        <div class="field">
+          <label for="f-type">Flat type</label>
+          <select id="f-type"></select>
+        </div>
+        <div class="field">
+          <label for="f-from">From year</label>
+          <select id="f-from"></select>
+        </div>
+        <div class="field">
+          <label for="f-to">To year</label>
+          <select id="f-to"></select>
+        </div>
+        <div class="field field-btn">
+          <button type="button" class="btn btn-secondary" id="f-reset">Reset filters</button>
+        </div>
+      </form>
+      <p class="meta" id="filter-summary" aria-live="polite"></p>
+
+      <div class="kpis" id="kpis" aria-live="polite"></div>
+    </section>
+
+    <section id="trends" class="dash-section" aria-labelledby="trends-heading">
+      <h2 id="trends-heading">Price trends and growth</h2>
+      <div class="chart-grid">
+        <figure class="chart-card chart-wide">
+          <h3 id="c-trend-h">Median resale price and $ per sqm</h3>
+          <div class="chart-box"><canvas id="c-trend" role="img" aria-labelledby="c-trend-h c-trend-d"></canvas></div>
+          <figcaption id="c-trend-d"></figcaption>
+          <details><summary>Show data table</summary><div class="table-wrap" id="c-trend-t"></div></details>
+        </figure>
+        <figure class="chart-card">
+          <h3 id="c-yoy-h">Year-on-year change in median $ per sqm</h3>
+          <div class="chart-box"><canvas id="c-yoy" role="img" aria-labelledby="c-yoy-h c-yoy-d"></canvas></div>
+          <figcaption id="c-yoy-d"></figcaption>
+          <details><summary>Show data table</summary><div class="table-wrap" id="c-yoy-t"></div></details>
+        </figure>
+        <figure class="chart-card">
+          <h3 id="c-vol-h">Resale transactions by flat type</h3>
+          <div class="chart-box"><canvas id="c-vol" role="img" aria-labelledby="c-vol-h c-vol-d"></canvas></div>
+          <figcaption id="c-vol-d"></figcaption>
+          <details><summary>Show data table</summary><div class="table-wrap" id="c-vol-t"></div></details>
+        </figure>
+        <figure class="chart-card">
+          <h3 id="c-type-h">Median price by flat type</h3>
+          <div class="chart-box"><canvas id="c-type" role="img" aria-labelledby="c-type-h c-type-d"></canvas></div>
+          <figcaption id="c-type-d"></figcaption>
+          <details><summary>Show data table</summary><div class="table-wrap" id="c-type-t"></div></details>
+        </figure>
+        <figure class="chart-card">
+          <h3 id="c-lease-h">Remaining lease and $ per sqm</h3>
+          <div class="chart-box"><canvas id="c-lease" role="img" aria-labelledby="c-lease-h c-lease-d"></canvas></div>
+          <figcaption id="c-lease-d"></figcaption>
+          <details><summary>Show data table</summary><div class="table-wrap" id="c-lease-t"></div></details>
+        </figure>
+      </div>
+    </section>
+
+    <section id="towns" class="dash-section" aria-labelledby="towns-heading">
+      <h2 id="towns-heading">Town comparison</h2>
+      <div class="chart-grid">
+        <figure class="chart-card">
+          <h3 id="c-town-h">Median $ per sqm by town</h3>
+          <div class="chart-box chart-tall"><canvas id="c-town" role="img" aria-labelledby="c-town-h c-town-d"></canvas></div>
+          <figcaption id="c-town-d"></figcaption>
+          <details><summary>Show data table</summary><div class="table-wrap" id="c-town-t"></div></details>
+        </figure>
+        <figure class="chart-card">
+          <h3 id="c-app-h">Price appreciation by town</h3>
+          <div class="chart-box chart-tall"><canvas id="c-app" role="img" aria-labelledby="c-app-h c-app-d"></canvas></div>
+          <figcaption id="c-app-d"></figcaption>
+          <details><summary>Show data table</summary><div class="table-wrap" id="c-app-t"></div></details>
+        </figure>
+      </div>
+    </section>
+
+    <section id="map-section" class="dash-section" aria-labelledby="map-heading">
+      <h2 id="map-heading">3D town map</h2>
+      <p>Each HDB town rises by the measure you pick, for the <strong>To year</strong> and flat type in the filters. Drag to pan, right-drag or two-finger drag to tilt and rotate. Tap or hover a town for its numbers.</p>
+      <div class="filters map-controls">
+        <div class="field">
+          <label for="m-metric">Map measure</label>
+          <select id="m-metric">
+            <option value="s">Median $ per sqm</option>
+            <option value="p">Median resale price</option>
+            <option value="yoy">Year-on-year change in $ per sqm</option>
+            <option value="app">Appreciation in $ per sqm since From year</option>
+            <option value="n">Number of transactions</option>
+          </select>
+        </div>
+      </div>
+      <div class="map-wrap">
+        <div id="map" role="region" aria-label="3D map of HDB towns. The same numbers are in the table below the map."></div>
+        <div class="legend" id="legend" aria-hidden="true"></div>
+      </div>
+      <p class="meta" id="map-caption"></p>
+      <details><summary>Show map data as a table</summary><div class="table-wrap" id="map-t"></div></details>
+    </section>
+
+    <section id="notes" class="dash-section notes" aria-labelledby="notes-heading">
+      <h2 id="notes-heading">How to read this, and its limits</h2>
+      <ul>
+        <li><strong>Appreciation, not profit.</strong> The data has resale prices only. It does not say what sellers paid, their loans, CPF use or renovation costs. “Appreciation” and “growth” here mean the change in <em>median</em> resale price or $ per sqm for a group of flats over time. They are market movements, not anyone’s actual gain.</li>
+        <li><strong>Flat type is only a stand-in for household size.</strong> Bigger flat types usually suit bigger households, but the data has no information on who lives in the flats.</li>
+        <li><strong>The latest month is partial.</strong> HDB adds registrations daily, so the newest month fills up over time. Year-on-year figures and the map’s “latest 12 months” use complete months only, and the current year is marked “to date”.</li>
+        <li><strong>Prices are nominal.</strong> They are not adjusted for inflation. HDB says resale prices are indicative only, and it leaves out transactions that may not reflect market prices, such as sales between relatives.</li>
+        <li><strong>Date basis changes in March 2012.</strong> Files up to February 2012 are by approval date. Later files are by registration date.</li>
+        <li><strong>Remaining lease is estimated before 2015.</strong> Older files have no remaining-lease column, so it is estimated as 99 years minus the flat’s age at sale. The lease chart uses reported values only (last 36 complete months). It mixes towns and flat ages, so it is not a pure lease effect.</li>
+        <li><strong>Town boundaries are approximate.</strong> HDB towns are drawn with URA planning areas. Kallang/Whampoa uses Kallang. Central Area combines Downtown Core, Outram, Rochor, Museum, Singapore River, Marina South, Marina East and Straits View. Medians from fewer than 10 sales are hidden.</li>
+        <li>This is a personal portfolio project. It is not an official HDB, URA or Singapore Government product, and it is not financial advice.</li>
+      </ul>
+      <h3>Method</h3>
+      <p>A Python (pandas) pipeline downloads all five official HDB resale files from the data.gov.sg API, joins them (<span id="row-count">about 990,000</span> transactions), cleans flat-type labels and lease fields, works out $ per sqm, and saves small summary files (about 230 KB) that this page reads. A scheduled GitHub Action reruns it every Monday morning (Singapore time). The code is in the <a href="https://github.com/Razakworkemail/Razakworkemail.github.io/tree/main/hdb">hdb folder of the repo</a>.</p>
+      <h3>Sources and licence</h3>
+      <ul id="sources-list" class="sources"></ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p id="attribution">Contains information from HDB resale flat prices (1990 onwards) and URA Master Plan 2019 Planning Area Boundary (No Sea), from data.gov.sg, made available under the terms of the <a href="https://data.gov.sg/open-data-licence">Singapore Open Data Licence version 1.0</a>.</p>
+      <p>Map tiles: <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
+      <p><a href="../">Back to Razak Saleh’s portfolio</a></p>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -10,4 +10,4 @@ The site covers about, skills, experience, education, and projects. It is static
 
 - Live Digital Signage — [repo live](https://github.com/Razakworkemail/Automatic-Signage-System); Pages demo coming
 - 3D Villa Walkthrough — coming soon
-- HDB Resale Dashboard — planned
+- HDB Resale Dashboard — [live](https://razakworkemail.github.io/hdb/) (code and pipeline in `hdb/`, weekly refresh via GitHub Actions)
