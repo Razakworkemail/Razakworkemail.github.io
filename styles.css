@@ -342,6 +342,11 @@ h3 {
   flex: 0 0 auto;
 }
 
+/* Beat the .card p { flex: 1 } rule so status badges keep their natural height */
+.card .status {
+  flex: 0 0 auto;
+}
+
 .card-link {
   font-weight: 650;
   min-height: 44px;
