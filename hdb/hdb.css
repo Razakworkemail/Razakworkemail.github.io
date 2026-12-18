@@ -111,3 +111,4 @@ summary { cursor: pointer; font-weight: 650; color: var(--teal); min-height: 44p
 .error { color: #8a1c1c; font-weight: 650; }
 section[id], .dash-section { scroll-margin-top: 6rem; }
 @media (max-width: 480px) { .kpi .k-value { font-size: 1.25rem; } }
+.empty-note { grid-column: 1 / -1; margin: 0; color: #8a1c1c; font-weight: 650; }

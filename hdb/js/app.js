@@ -7,6 +7,9 @@
   var charts = {};
   var map = null, mapReady = false, popup = null, townsGeo = null;
   var MIN_N = 10;        // hide medians from fewer sales than this
+  // Remaining-lease bands (years left at sale), matching LEASE_BANDS in scripts/prepare_data.py
+  var LEASE_BANDS = ["<60", "60-69", "70-79", "80-89", "90+"];
+  var LEASE_LABEL = { "ALL": "All leases", "<60": "Under 60 years", "60-69": "60–69 years", "70-79": "70–79 years", "80-89": "80–89 years", "90+": "90+ years" };
   var TYPE_COLOURS = ["#6b6b6b", "#E69F00", "#56B4E9", "#009E73", "#0072B2", "#D55E00", "#CC79A7"];
   var TEAL = "#0a3d45", TEAL_LIGHT = "#5f9ea6", NEG = "#b3541e", HILITE = "#D55E00";
   var RAMP = ["#fde725", "#7ad151", "#22a884", "#2a788e", "#414487", "#440154"]; // viridis, low→high
@@ -36,7 +39,11 @@
     });
 
   // ---------- helpers on data ----------
-  function series(town, type) { return D.ty.series[town + "|" + type] || null; }
+  // Series keys: "town|type" (all leases) or "town|type|band". Missing key = no sales for that combination.
+  function leaseKey(base) { return S.lease && S.lease !== "ALL" ? base + "|" + S.lease : base; }
+  function series(town, type) { return D.ty.series[leaseKey(town + "|" + type)] || null; }
+  function leaseText() { return S.lease && S.lease !== "ALL" ? ", " + LEASE_LABEL[S.lease].toLowerCase() + " of lease left" : ""; }
+  function bandOfBin(b) { var lo = +b.slice(0, 2); return lo < 60 ? "<60" : lo < 70 ? "60-69" : lo < 80 ? "70-79" : lo < 90 ? "80-89" : "90+"; }
   function yi(year) { return D.ty.years.indexOf(year); }
   function val(sr, key, year) {
     if (!sr) return null;
@@ -54,7 +61,7 @@
   // YoY in $/sqm for a town/type at year y
   function yoyS(town, type, y) {
     if (isYTD(y)) {
-      var r = D.roll.series[town + "|" + type];
+      var r = D.roll.series[leaseKey(town + "|" + type)];
       return r && r.yoy_s != null && r.n >= MIN_N ? r.yoy_s : null;
     }
     var sr = series(town, type), a = val(sr, "s", y), b = val(sr, "s", y - 1);
@@ -76,6 +83,7 @@
 
     fillSelect($("f-town"), ["ALL"].concat(m.towns), function (t) { return t === "ALL" ? "All towns" : title(t); });
     fillSelect($("f-type"), ["ALL"].concat(m.flat_types), function (t) { return t === "ALL" ? "All flat types" : title(t); });
+    fillSelect($("f-lease"), ["ALL"].concat(m.lease_bands || LEASE_BANDS), function (b) { return LEASE_LABEL[b] || b; });
     fillSelect($("f-from"), m.years.slice(0, -1), String);
     fillSelect($("f-to"), m.years.slice(1), yearLabel);
 
@@ -83,12 +91,13 @@
     S = defaults();
     if (q.get("town") && m.towns.indexOf(q.get("town")) >= 0) S.town = q.get("town");
     if (q.get("type") && m.flat_types.indexOf(q.get("type")) >= 0) S.type = q.get("type");
+    if (q.get("lease") && (m.lease_bands || LEASE_BANDS).indexOf(q.get("lease")) >= 0) S.lease = q.get("lease");
     if (+q.get("from") && m.years.indexOf(+q.get("from")) >= 0) S.from = +q.get("from");
     if (+q.get("to") && m.years.indexOf(+q.get("to")) >= 0) S.to = +q.get("to");
     if (S.from >= S.to) { S.from = defaults().from; S.to = defaults().to; }
     syncForm();
 
-    ["f-town", "f-type", "f-from", "f-to"].forEach(function (id) { $(id).addEventListener("change", onChange); });
+    ["f-town", "f-type", "f-lease", "f-from", "f-to"].forEach(function (id) { $(id).addEventListener("change", onChange); });
     $("f-reset").addEventListener("click", function () { S = defaults(); syncForm(); update(); });
     $("m-metric").addEventListener("change", updateMap);
 
@@ -101,14 +110,14 @@
   function defaults() {
     // Default the range to 2017 onwards (consistent registration-date file). Earlier years stay in the filter and in share URLs.
     var from = D.meta.years.indexOf(2017) >= 0 ? 2017 : D.meta.years[0];
-    return { town: "ALL", type: "ALL", from: from, to: latestYear() };
+    return { town: "ALL", type: "ALL", lease: "ALL", from: from, to: latestYear() };
   }
   function fillSelect(el, items, label) {
     el.innerHTML = items.map(function (v) { return '<option value="' + esc(v) + '">' + esc(label(v)) + "</option>"; }).join("");
   }
-  function syncForm() { $("f-town").value = S.town; $("f-type").value = S.type; $("f-from").value = S.from; $("f-to").value = S.to; }
+  function syncForm() { $("f-town").value = S.town; $("f-type").value = S.type; $("f-lease").value = S.lease; $("f-from").value = S.from; $("f-to").value = S.to; }
   function onChange(e) {
-    S.town = $("f-town").value; S.type = $("f-type").value;
+    S.town = $("f-town").value; S.type = $("f-type").value; S.lease = $("f-lease").value || "ALL";
     var f = +$("f-from").value, t = +$("f-to").value;
     if (f >= t) { if (e.target.id === "f-from") t = Math.min(f + 1, latestYear()); else f = Math.max(t - 1, D.meta.years[0]); if (f >= t) f = t - 1; }
     S.from = f; S.to = t; syncForm(); update();
@@ -118,11 +127,14 @@
     var q = new URLSearchParams();
     if (S.town !== "ALL") q.set("town", S.town);
     if (S.type !== "ALL") q.set("type", S.type);
+    if (S.lease !== "ALL") q.set("lease", S.lease);
     if (S.from !== defaults().from) q.set("from", S.from);
     if (S.to !== defaults().to) q.set("to", S.to);
     history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
     $("filter-summary").textContent = "Showing " + (S.town === "ALL" ? "all towns" : title(S.town)) + ", " +
-      (S.type === "ALL" ? "all flat types" : title(S.type)) + ", " + S.from + " to " + yearLabel(S.to) + ".";
+      (S.type === "ALL" ? "all flat types" : title(S.type)) + ", " +
+      (S.lease === "ALL" ? "all remaining leases" : LEASE_LABEL[S.lease].toLowerCase() + " of lease left") + ", " + S.from + " to " + yearLabel(S.to) +
+      (S.from < 2015 && S.lease !== "ALL" ? " (lease before 2015 is estimated)" : "") + ".";
     updateKPIs(); updateTrend(); updateYoY(); updateVolume(); updateTypes(); updateLease(); updateTowns(); updateMap();
   }
 
@@ -147,6 +159,7 @@
     cards.forEach(function (c) {
       html += '<div class="kpi"><p class="k-label">' + c[0] + '</p><p class="k-value">' + c[1] + '</p><p class="k-note">' + esc(c[2]) + "</p></div>";
     });
+    if (n === 0) html = '<p class="meta empty-note">No sales for this selection in ' + S.from + " to " + esc(yearLabel(S.to)) + ". Try another town, flat type or remaining lease.</p>" + html;
     $("kpis").innerHTML = html;
   }
 
@@ -202,9 +215,9 @@
   }
 
   function updateTrend() {
-    var labels, p, s, rows = [], who = (S.town === "ALL" ? "all towns" : title(S.town)) + ", " + (S.type === "ALL" ? "all flat types" : title(S.type));
+    var labels, p, s, rows = [], who = (S.town === "ALL" ? "all towns" : title(S.town)) + ", " + (S.type === "ALL" ? "all flat types" : title(S.type)) + leaseText();
     if (S.town === "ALL") {
-      var sr = D.nat.series[S.type], ms = D.nat.months;
+      var sr = D.nat.series[leaseKey(S.type)], ms = D.nat.months;
       labels = []; p = []; s = [];
       ms.forEach(function (m, i) {
         var y = +m.slice(0, 4);
@@ -252,9 +265,10 @@
     setChart("c-vol", labels, ds);
     labels.forEach(function (l, j) { rows.push([l].concat(ds.map(function (d) { return num(d.data[j]); }))); });
     table("c-vol-t", ["Year"].concat(ds.map(function (d) { return d.label; })), rows);
-    var tot = series(S.town, "ALL"), i0 = yi(S.from), i1 = yi(S.to), peak = -1, py = null;
+    var tot = series(S.town, "ALL"), i0 = yi(S.from), i1 = yi(S.to), peak = 0, py = null;
     if (tot) for (var i = i0; i <= i1; i++) if (tot.n[i] > peak) { peak = tot.n[i]; py = D.ty.years[i]; }
-    $("c-vol-d").textContent = (S.town === "ALL" ? "Across all towns" : "In " + title(S.town)) + ", the busiest year was " + (py ? yearLabel(py) + " with " + num(peak) + " resales" : "–") + ". Bars stack by flat type" + (S.type !== "ALL" ? "; " + title(S.type) + " is outlined" : "") + ".";
+    $("c-vol-d").textContent = !py ? "No sales for this selection in " + S.from + " to " + yearLabel(S.to) + "." :
+      (S.town === "ALL" ? "Across all towns" : "In " + title(S.town)) + leaseText() + ", the busiest year was " + yearLabel(py) + " with " + num(peak) + " resales" + ". Bars stack by flat type" + (S.type !== "ALL" ? "; " + title(S.type) + " is outlined" : "") + ".";
   }
 
   function updateTypes() {
@@ -267,16 +281,19 @@
     });
     setChart("c-type", labels, [{ data: data, backgroundColor: cols }]);
     $("c-type-h").textContent = "Median price by flat type, " + yearLabel(S.to);
-    $("c-type-d").textContent = labels.length ? "In " + yearLabel(S.to) + (S.town === "ALL" ? "" : " in " + title(S.town)) + ", median prices ran from " + money(Math.min.apply(null, data)) + " to " + money(Math.max.apply(null, data)) + ". Flat type is a rough stand-in for household size; the data does not say who lives there." : "Not enough sales for this selection.";
+    $("c-type-d").textContent = labels.length ? "In " + yearLabel(S.to) + (S.town === "ALL" ? "" : " in " + title(S.town)) + leaseText() + ", median prices ran from " + money(Math.min.apply(null, data)) + " to " + money(Math.max.apply(null, data)) + ". Flat type is a rough stand-in for household size; the data does not say who lives there." : "Not enough sales for this selection.";
     table("c-type-t", ["Flat type", "Sales", "Median price", "Median $ per sqm"], rows);
   }
 
   function updateLease() {
     var L = D.lease, sr = L.series[S.type] || L.series.ALL, rows = [];
-    setChart("c-lease", L.bins, [{ data: sr.s }]);
+    var selBand = S.lease && S.lease !== "ALL";
+    var cols = L.bins.map(function (b) { return !selBand || bandOfBin(b) === S.lease ? TEAL : "#cfc9bd"; });
+    if (!selBand) cols = L.bins.map(function () { return TEAL_LIGHT; });
+    setChart("c-lease", L.bins, [{ data: sr.s, backgroundColor: cols }]);
     L.bins.forEach(function (b, i) { rows.push([b + " yrs", num(sr.n[i]), money(sr.s[i])]); });
     var fl = firstLast(L.bins, sr.s);
-    $("c-lease-d").textContent = "All towns, " + (S.type === "ALL" ? "all flat types" : title(S.type)) + ", " + monthLabel(L.window[0]) + " to " + monthLabel(L.window[1]) + " (reported lease only; the town filter does not apply). " +
+    $("c-lease-d").textContent = (selBand ? "Highlighted bars: " + LEASE_LABEL[S.lease].toLowerCase() + " left. " : "") + "All towns, " + (S.type === "ALL" ? "all flat types" : title(S.type)) + ", " + monthLabel(L.window[0]) + " to " + monthLabel(L.window[1]) + " (reported lease only; the town filter does not apply). " +
       (fl ? "Median $ per sqm is " + money(sr.s[fl.a]) + " at " + L.bins[fl.a] + " years left and " + money(sr.s[fl.b]) + " at " + L.bins[fl.b] + " years. Location and flat age are mixed in, so this is not a pure lease effect." : "");
     table("c-lease-t", ["Remaining lease", "Sales", "Median $ per sqm"], rows);
   }
@@ -288,7 +305,7 @@
     }).filter(function (r) { return r[1] != null; }).sort(function (a, b) { return b[1] - a[1]; });
   }
   function updateTowns() {
-    var tr = townRows("s"), ar = townRows("app"), ty = S.type === "ALL" ? "all flat types" : title(S.type);
+    var tr = townRows("s"), ar = townRows("app"), ty = (S.type === "ALL" ? "all flat types" : title(S.type)) + leaseText();
     var mark = function (t) { return (t === S.town ? "▶ " : "") + title(t); };
     var col = function (t, base) { return t === S.town ? HILITE : base; };
     setChart("c-town", tr.map(function (r) { return mark(r[0]); }), [{ data: tr.map(function (r) { return r[1]; }), backgroundColor: tr.map(function (r) { return col(r[0], TEAL); }) }]);
@@ -342,7 +359,7 @@
   function updateMap() {
     var b = buildGeo(), M = METRICS[b.m];
     var period = b.m === "app" ? S.from + " to " + yearLabel(S.to) : b.m === "yoy" && isYTD(S.to) ? "12 months to " + monthLabel(D.roll.window[1]) + " vs the 12 before" : yearLabel(S.to);
-    $("map-caption").textContent = M.label + ", " + (S.type === "ALL" ? "all flat types" : title(S.type)) + ", " + period + ". Taller and darker means higher. Grey towns had too few sales; pale areas are not HDB towns." + (S.town !== "ALL" ? " " + title(S.town) + " is outlined." : "");
+    $("map-caption").textContent = M.label + ", " + (S.type === "ALL" ? "all flat types" : title(S.type)) + leaseText() + ", " + period + ". Taller and darker means higher. Grey towns had too few sales; pale areas are not HDB towns." + (S.town !== "ALL" ? " " + title(S.town) + " is outlined." : "");
     $("legend").innerHTML = b.count ? "<strong>" + esc(M.label) + "</strong><div class=\"bar\" style=\"background:linear-gradient(90deg," + RAMP.join(",") + ")\"></div><div class=\"ends\"><span>" + esc(M.fmt(b.lo)) + "</span><span>" + esc(M.fmt(b.hi)) + "</span></div>" : "No data";
     var rows = D.meta.towns.map(function (t) { return [t, b.vals[t]]; }).sort(function (x, y) { return (y[1] == null ? -1e12 : y[1]) - (x[1] == null ? -1e12 : x[1]); });
     table("map-t", ["Town", M.label], rows.map(function (r) { return [title(r[0]), r[1] == null ? "Too few sales" : M.fmt(r[1])]; }));
@@ -391,6 +408,7 @@
         html += "<p>" + esc(yearLabel(S.to)) + ": " + num(sr ? sr.n[i] : 0) + " sales · median " + money(val(sr, "p", S.to)) + " · " + money(val(sr, "s", S.to)) + "/sqm</p>";
         var l = val(sr, "l", S.to);
         if (l != null) html += "<p>Median remaining lease " + l.toFixed(1) + " yrs" + (S.to < 2015 ? " (estimated)" : "") + "</p>";
+        if (S.lease && S.lease !== "ALL") html += "<p>Filtered to " + esc(LEASE_LABEL[S.lease].toLowerCase()) + " of lease left</p>";
         popup.setLngLat(e.lngLat).setHTML(html).addTo(map);
       };
       map.on("mousemove", "towns-3d", show);

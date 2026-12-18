@@ -56,6 +56,10 @@
           <select id="f-type"></select>
         </div>
         <div class="field">
+          <label for="f-lease">Remaining lease</label>
+          <select id="f-lease" aria-describedby="lease-hint"></select>
+        </div>
+        <div class="field">
           <label for="f-from">From year</label>
           <select id="f-from"></select>
         </div>
@@ -67,6 +71,7 @@
           <button type="button" class="btn btn-secondary" id="f-reset">Reset filters</button>
         </div>
       </form>
+      <p class="meta" id="lease-hint">Remaining lease is the years left on the flat’s 99-year lease at the time of sale. Before 2015 it is estimated from the flat’s age.</p>
       <p class="meta" id="filter-summary" aria-live="polite"></p>
 
       <div class="kpis" id="kpis" aria-live="polite"></div>
@@ -128,7 +133,7 @@
 
     <section id="map-section" class="dash-section" aria-labelledby="map-heading">
       <h2 id="map-heading">3D town map</h2>
-      <p>Each HDB town rises by the measure you pick, for the <strong>To year</strong> and flat type in the filters. Drag to pan, right-drag or two-finger drag to tilt and rotate. Tap or hover a town for its numbers.</p>
+      <p>Each HDB town rises by the measure you pick, for the <strong>To year</strong>, flat type and remaining lease in the filters. Drag to pan, right-drag or two-finger drag to tilt and rotate. Tap or hover a town for its numbers.</p>
       <div class="filters map-controls">
         <div class="field">
           <label for="m-metric">Map measure</label>
@@ -157,12 +162,12 @@
         <li><strong>The latest month is partial.</strong> HDB adds registrations daily, so the newest month fills up over time. Year-on-year figures and the map’s “latest 12 months” use complete months only, and the current year is marked “to date”.</li>
         <li><strong>Prices are nominal.</strong> They are not adjusted for inflation. HDB says resale prices are indicative only, and it leaves out transactions that may not reflect market prices, such as sales between relatives.</li>
         <li><strong>Date basis changes in March 2012.</strong> Files up to February 2012 are by approval date. Later files are by registration date.</li>
-        <li><strong>Remaining lease is estimated before 2015.</strong> Older files have no remaining-lease column, so it is estimated as 99 years minus the flat’s age at sale. The lease chart uses reported values only (last 36 complete months). It mixes towns and flat ages, so it is not a pure lease effect.</li>
+        <li><strong>Remaining lease is estimated before 2015.</strong> Older files have no remaining-lease column, so it is estimated as 99 years minus the flat’s age at sale. The remaining-lease filter uses these values too, so bands before 2015 are approximate, and some combinations of town, flat type and lease band have few or no sales. The lease chart uses reported values only (last 36 complete months). It mixes towns and flat ages, so it is not a pure lease effect.</li>
         <li><strong>Town boundaries are approximate.</strong> HDB towns are drawn with URA planning areas. Kallang/Whampoa uses Kallang. Central Area combines Downtown Core, Outram, Rochor, Museum, Singapore River, Marina South, Marina East and Straits View. Medians from fewer than 10 sales are hidden.</li>
         <li>This is a personal portfolio project. It is not an official HDB, URA or Singapore Government product, and it is not financial advice.</li>
       </ul>
       <h3>Method</h3>
-      <p>A Python (pandas) pipeline downloads all five official HDB resale files from the data.gov.sg API, joins them (<span id="row-count">about 990,000</span> transactions), cleans flat-type labels and lease fields, works out $ per sqm, and saves small summary files (about 230 KB) that this page reads. A scheduled GitHub Action reruns it every Monday morning (Singapore time). The code is in the <a href="https://github.com/Razakworkemail/Razakworkemail.github.io/tree/main/hdb">hdb folder of the repo</a>.</p>
+      <p>A Python (pandas) pipeline downloads all five official HDB resale files from the data.gov.sg API, joins them (<span id="row-count">about 990,000</span> transactions), cleans flat-type labels and lease fields, works out $ per sqm, and saves small summary files (about 1.2 MB) that this page reads. A scheduled GitHub Action reruns it every Monday morning (Singapore time). The code is in the <a href="https://github.com/Razakworkemail/Razakworkemail.github.io/tree/main/hdb">hdb folder of the repo</a>.</p>
       <h3>Sources and licence</h3>
       <ul id="sources-list" class="sources"></ul>
     </section>

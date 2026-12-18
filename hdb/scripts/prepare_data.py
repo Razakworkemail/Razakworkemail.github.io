@@ -31,6 +31,9 @@ DATASETS = [
 ]
 FLAT_TYPES = ["1 ROOM", "2 ROOM", "3 ROOM", "4 ROOM", "5 ROOM", "EXECUTIVE", "MULTI-GENERATION"]
 LEASE_BINS = list(range(40, 101, 5))
+# Remaining-lease filter bands (years left at the time of sale). "<60" includes flats with under 40 years left.
+LEASE_BANDS = ["<60", "60-69", "70-79", "80-89", "90+"]
+LEASE_EDGES = [-0.001, 60, 70, 80, 90, 100]
 
 
 def get_json(url, tries=5):
@@ -129,6 +132,12 @@ def group_stats(df, keys):
     return out
 
 
+def add_lease_band(df):
+    df = df.copy()
+    df["lease_band"] = pd.cut(df["lease"], LEASE_EDGES, right=False, labels=LEASE_BANDS).astype(str)
+    return df
+
+
 def with_all(df, col):
     """Duplicate rows with col='ALL' so medians for 'all towns / all types' are exact."""
     a = df.copy()
@@ -157,28 +166,37 @@ def main():
     complete = [m for m in months if not (partial and m == latest)]
     last_complete = complete[-1]
 
-    ext = with_all(with_all(df, "town"), "flat_type")
+    # Lease bands are added as a third dimension; "ALL" rows keep the exact medians for all leases.
+    ext = with_all(with_all(with_all(add_lease_band(df), "town"), "flat_type"), "lease_band")
 
-    # 1) National monthly series by flat type
-    nat = group_stats(with_all(df, "flat_type"), ["flat_type", "month"])
-    national = {"months": months, "series": {}}
+    # 1) National monthly series by flat type and remaining-lease band.
+    #    Keys are "flat_type" for all leases (unchanged) and "flat_type|band" for a band.
+    nat = group_stats(with_all(with_all(add_lease_band(df), "flat_type"), "lease_band"), ["flat_type", "lease_band", "month"])
+    national = {"months": months, "lease_bands": ["ALL"] + LEASE_BANDS, "series": {}}
     for t in ["ALL"] + types:
-        sub = nat.loc[t].reindex(months) if t in nat.index.get_level_values(0) else None
-        if sub is None:
-            continue
-        national["series"][t] = {
-            "n": [int(x) if pd.notna(x) else 0 for x in sub["n"]],
-            "p": [int(round(x)) if pd.notna(x) else None for x in sub["p"]],
-            "s": [int(round(x)) if pd.notna(x) else None for x in sub["s"]],
-            "m": [int(x) if pd.notna(x) else 0 for x in sub["m"]],
-        }
+        for lb in ["ALL"] + LEASE_BANDS:
+            if t not in nat.index.get_level_values(0):
+                continue
+            try:
+                sub = nat.loc[(t, lb)].reindex(months)
+            except KeyError:
+                continue
+            if sub["n"].fillna(0).sum() == 0:
+                continue
+            national["series"][t if lb == "ALL" else f"{t}|{lb}"] = {
+                "n": [int(x) if pd.notna(x) else 0 for x in sub["n"]],
+                "p": [int(round(x)) if pd.notna(x) else None for x in sub["p"]],
+                "s": [int(round(x)) if pd.notna(x) else None for x in sub["s"]],
+                "m": [int(x) if pd.notna(x) else 0 for x in sub["m"]],
+            }
 
-    # 2) Town x flat type x year
-    ty = group_stats(ext, ["town", "flat_type", "year"])
-    town_year = {"years": years, "series": {}}
-    for (town, ft), sub in ty.groupby(level=[0, 1]):
-        sub = sub.droplevel([0, 1]).reindex(years)
-        town_year["series"][f"{town}|{ft}"] = {
+    # 2) Town x flat type x remaining-lease band x year.
+    #    Keys are "town|flat_type" for all leases (unchanged) and "town|flat_type|band" for a band.
+    ty = group_stats(ext, ["town", "flat_type", "lease_band", "year"])
+    town_year = {"years": years, "lease_bands": ["ALL"] + LEASE_BANDS, "series": {}}
+    for (town, ft, lb), sub in ty.groupby(level=[0, 1, 2]):
+        sub = sub.droplevel([0, 1, 2]).reindex(years)
+        town_year["series"][f"{town}|{ft}" if lb == "ALL" else f"{town}|{ft}|{lb}"] = {
             "n": [int(x) if pd.notna(x) else 0 for x in sub["n"]],
             "p": [int(round(x)) if pd.notna(x) else None for x in sub["p"]],
             "s": [int(round(x)) if pd.notna(x) else None for x in sub["s"]],
@@ -186,19 +204,20 @@ def main():
             "m": [int(x) if pd.notna(x) else 0 for x in sub["m"]],
         }
 
-    # 3) Rolling 12 complete months vs the 12 before (YoY), town x flat type
+    # 3) Rolling 12 complete months vs the 12 before (YoY), town x flat type x remaining-lease band
     last12 = complete[-12:]
     prev12 = complete[-24:-12]
-    cur = group_stats(ext[ext["month"].isin(last12)], ["town", "flat_type"])
-    prv = group_stats(ext[ext["month"].isin(prev12)], ["town", "flat_type"])
-    rolling = {"window": [last12[0], last12[-1]], "prev_window": [prev12[0], prev12[-1]], "series": {}}
+    cur = group_stats(ext[ext["month"].isin(last12)], ["town", "flat_type", "lease_band"])
+    prv = group_stats(ext[ext["month"].isin(prev12)], ["town", "flat_type", "lease_band"])
+    rolling = {"window": [last12[0], last12[-1]], "prev_window": [prev12[0], prev12[-1]],
+               "lease_bands": ["ALL"] + LEASE_BANDS, "series": {}}
     for idx, row in cur.iterrows():
         rec = {"n": int(row["n"]), "p": int(round(row["p"])), "s": int(round(row["s"])),
                "l": r1(row["l"]), "m": int(row["m"])}
         if idx in prv.index and prv.loc[idx, "n"] >= 10:
             rec["yoy_p"] = r1((row["p"] / prv.loc[idx, "p"] - 1) * 100)
             rec["yoy_s"] = r1((row["s"] / prv.loc[idx, "s"] - 1) * 100)
-        rolling["series"][f"{idx[0]}|{idx[1]}"] = rec
+        rolling["series"][f"{idx[0]}|{idx[1]}" if idx[2] == "ALL" else f"{idx[0]}|{idx[1]}|{idx[2]}"] = rec
 
     # 4) Remaining lease vs $/sqm, last 36 complete months, reported lease only
     w36 = complete[-36:]
@@ -222,6 +241,7 @@ def main():
         "first_month": months[0], "latest_month": latest, "latest_month_rows": int(counts[latest]),
         "latest_month_partial": bool(partial), "last_complete_month": last_complete,
         "towns": towns, "flat_types": types, "years": years,
+        "lease_bands": LEASE_BANDS,
         "sources": sources,
         "boundaries": {"id": "d_4765db0e87b9c86336792efe8a1f7a66",
                        "name": "Master Plan 2019 Planning Area Boundary (No Sea)",
@@ -233,6 +253,10 @@ def main():
     assert len(df) == sum(x["rows"] for x in sources), "rows dropped during cleaning"
     assert sum(national["series"]["ALL"]["n"]) == len(df), "monthly counts do not add up"
     assert sum(town_year["series"]["ALL|ALL"]["n"]) == len(df), "yearly counts do not add up"
+    band_total = sum(sum(town_year["series"].get(f"ALL|ALL|{b}", {"n": []})["n"]) for b in LEASE_BANDS)
+    assert band_total == len(df), "lease-band counts do not add up"
+    band_total = sum(sum(national["series"].get(f"ALL|{b}", {"n": []})["n"]) for b in LEASE_BANDS)
+    assert band_total == len(df), "monthly lease-band counts do not add up"
     assert len(df) > 900_000 and months[0] == "1990-01", "unexpectedly small or truncated history"
     assert latest >= "2026-11", "latest month is older than expected"
 
